@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ระบบบันทึกการยืม-คืนของใช้ (เวอร์ชันภาษาไทย)</title>
+<style>
+  :root{
+    --bg:#f7f7fb;
+    --card:#ffffff;
+    --text:#202124;
+    --muted:#5f6368;
+    --primary:#2563eb;
+    --primary-weak:#e6efff;
+    --ok:#16a34a;
+    --warn:#dc2626;
+    --border:#e5e7eb;
+    --chip:#eef2ff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Thai", "Sarabun", "TH Sarabun New", "Helvetica Neue", Arial, "Noto Color Emoji", "Apple Color Emoji", sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    line-height:1.5;
+  }
+  header{
+    position:sticky; top:0; z-index:10;
+    background:linear-gradient(180deg, #fff 0%, rgba(255,255,255,0.96) 60%, rgba(255,255,255,0.8) 100%);
+    border-bottom:1px solid var(--border);
+    backdrop-filter: saturate(180%) blur(8px);
+  }
+  .wrap{max-width:1100px; margin:0 auto; padding:16px;}
+  h1{margin:8px 0 0 0; font-size:1.6rem}
+  .sub{color:var(--muted); margin-top:4px}
+  .grid{
+    display:grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap:16px;
+    align-items:start;
+  }
+  @media (max-width: 980px){
+    .grid{grid-template-columns: 1fr}
+  }
+  .card{background:var(--card); border:1px solid var(--border); border-radius:12px; box-shadow: 0 1px 2px rgba(0,0,0,.04);}
+  .card .hd{
+    padding:14px 16px; border-bottom:1px solid var(--border); font-weight:600; display:flex; gap:8px; align-items:center; justify-content:space-between;
+  }
+  .card .bd{padding:14px 16px}
+  .row{display:grid; gap:12px; grid-template-columns: repeat(12, 1fr); margin-bottom:12px}
+  .row .col-12{grid-column: span 12}
+  .row .col-6{grid-column: span 6}
+  .row .col-4{grid-column: span 4}
+  .row .col-3{grid-column: span 3}
+  .row .col-2{grid-column: span 2}
+  @media (max-width: 640px){
+    .row{grid-template-columns: 1fr}
+    .row [class*="col-"]{grid-column:auto}
+  }
+  label{display:block; font-size:.92rem; color:var(--muted); margin-bottom:6px}
+  input[type="text"], input[type="number"], input[type="date"], textarea, select{
+    width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:#fff; font:inherit; color:inherit;
+  }
+  textarea{min-height:84px; resize:vertical}
+  input[type="file"]{font-size:.9rem}
+  .hint{font-size:.85rem; color:var(--muted)}
+  .btn{
+    appearance:none; border:1px solid transparent; background:var(--primary); color:#fff; padding:10px 14px; border-radius:10px; font-weight:600; cursor:pointer;
+  }
+  .btn.secondary{background:#fff; color:var(--primary); border-color:var(--primary)}
+  .btn.ghost{background:#fff; color:var(--text); border-color:var(--border)}
+  .btn.warn{background:var(--warn); border-color:var(--warn)}
+  .btn.ok{background:var(--ok); border-color:var(--ok)}
+  .btn:disabled{opacity:.6; cursor:not-allowed}
+  .toolbar{display:flex; flex-wrap:wrap; gap:8px}
+  .toolbar .grow{flex:1}
+  .toolbar input[type="search"]{width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:#fff}
+  table{width:100%; border-collapse:separate; border-spacing:0; font-size:.95rem}
+  th, td{padding:10px 8px; text-align:left; vertical-align:top; border-bottom:1px solid var(--border)}
+  th{position:sticky; top:0; background:#fff; z-index:1}
+  tbody tr.overdue{background: #fff5f5}
+  .status{
+    display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; font-size:.82rem; background:var(--chip);
+  }
+  .status.active{background:#fff3d4}
+  .status.returned{background:#e8fff0}
+  .thumb{width:56px; height:56px; border-radius:8px; object-fit:cover; border:1px solid var(--border); cursor:pointer}
+  .empty{padding:16px; color:var(--muted)}
+  .kpi{display:flex; gap:12px; flex-wrap:wrap}
+  .kpi .pill{background:var(--primary-weak); color:var(--primary); padding:8px 10px; border-radius:10px; font-size:.9rem}
+  .soft{color:var(--muted)}
+  .right{justify-content:flex-end}
+  .actions{display:flex; gap:6px; flex-wrap:wrap}
+  .footnote{margin-top:8px; font-size:.85rem; color:var(--muted)}
+  .danger{color:var(--warn)}
+  .preview-modal{position:fixed; inset:0; background:rgba(0,0,0,.7); display:none; align-items:center; justify-content:center; padding:20px}
+  .preview-modal img{max-width:90vw; max-height:85vh; border-radius:12px; background:#000}
+  .close-x{position:absolute; top:12px; right:12px; font-weight:700; background:#fff; border:1px solid var(--border); padding:6px 10px; border-radius:8px; cursor:pointer}
+  .note{background:#fffbe6; border:1px dashed #f59e0b; padding:10px 12px; border-radius:10px; font-size:.9rem}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>ระบบบันทึกการยืม-คืนของใช้</h1>
+    <div class="sub">เพิ่มรายการยืม เก็บข้อมูลผู้ยืม ติดตามกำหนดคืน ทำเครื่องหมาย “คืนแล้ว” และส่งออกไฟล์ได้ — ข้อมูลถูกเก็บไว้ในเบราว์เซอร์ของคุณ (LocalStorage)</div>
+  </div>
+</header>
+
+<main class="wrap" style="margin-top:12px">
+  <div class="grid">
+    <!-- Form -->
+    <section class="card" id="formCard" aria-label="ฟอร์มเพิ่มรายการยืม">
+      <div class="hd">เพิ่มรายการยืมใหม่</div>
+      <div class="bd">
+        <form id="borrowForm">
+          <div class="row">
+            <div class="col-6">
+              <label for="itemName">ชื่อรายการ</label>
+              <input id="itemName" type="text" required placeholder="เช่น สว่านไฟฟ้า">
+            </div>
+            <div class="col-6">
+              <label for="quantity">จำนวน</label>
+              <input id="quantity" type="number" inputmode="numeric" min="1" step="1" value="1" required>
+            </div>
+            <div class="col-12">
+              <label for="description">รายละเอียด</label>
+              <textarea id="description" placeholder="ระบุสภาพ/อุปกรณ์เสริม/หมายเหตุ"></textarea>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-6">
+              <label for="borrowerName">ชื่อผู้ยืม</label>
+              <input id="borrowerName" type="text" required placeholder="ชื่อ-นามสกุล">
+            </div>
+            <div class="col-6">
+              <label for="contact">ช่องทางติดต่อ</label>
+              <input id="contact" type="text" placeholder="โทร/LINE/อีเมล">
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-4">
+              <label for="borrowDate">วันที่ยืม</label>
+              <input id="borrowDate" type="date" required>
+            </div>
+            <div class="col-4">
+              <label for="dueDate">กำหนดคืน</label>
+              <input id="dueDate" type="date">
+            </div>
+            <div class="col-4">
+              <label for="image">รูปของที่ยืม</label>
+              <input id="image" type="file" accept="image/*" capture="environment">
+              <div class="hint">รองรับลาก-วาง/วางจากคลิปบอร์ด • ระบบจะย่อรูปอัตโนมัติ</div>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-12">
+              <div class="toolbar right">
+                <button class="btn ghost" type="reset">ล้างฟอร์ม</button>
+                <button class="btn" type="submit">บันทึกรายการ</button>
+              </div>
+            </div>
+          </div>
+        </form>
+        <div class="note" style="margin-top:8px">คำแนะนำ: คลิกที่รูปในตารางเพื่อดูภาพขนาดใหญ่ • แก้ไข/ลบ/ทำเครื่องหมายคืนได้จากปุ่มในแต่ละแถว</div>
+      </div>
+    </section>
+
+    <!-- Table / List -->
+    <section class="card" aria-label="รายการยืมทั้งหมด">
+      <div class="hd">
+        <span>รายการยืม</span>
+      </div>
+      <div class="bd">
+        <div class="toolbar" style="margin-bottom:10px">
+          <div class="grow">
+            <input id="search" type="search" placeholder="ค้นหา: รายการ/ผู้ยืม/ติดต่อ/รายละเอียด">
+          </div>
+          <select id="statusFilter" title="กรองสถานะ">
+            <option value="all">ทั้งหมด</option>
+            <option value="active">กำลังยืม</option>
+            <option value="returned">คืนแล้ว</option>
+          </select>
+          <button class="btn ghost" id="printBtn" type="button">พิมพ์</button>
+        </div>
+
+        <div class="kpi" id="kpiBar">
+          <!-- filled by JS -->
+        </div>
+
+        <div style="overflow:auto; border:1px solid var(--border); border-radius:10px; margin-top:10px">
+          <table aria-describedby="รายการยืม">
+            <thead>
+              <tr>
+                <th>รูป</th>
+                <th>รายการ / รายละเอียด</th>
+                <th>ผู้ยืม / ติดต่อ</th>
+                <th>จำนวน</th>
+                <th>วันที่ยืม</th>
+                <th>กำหนดคืน</th>
+                <th>สถานะ</th>
+                <th>การทำงาน</th>
+              </tr>
+            </thead>
+            <tbody id="listBody">
+              <tr><td colspan="8" class="empty">ยังไม่มีข้อมูล — เพิ่มรายการจากแบบฟอร์มด้านซ้าย</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="toolbar" style="margin-top:12px">
+          <div class="toolbar" style="gap:6px">
+            <button class="btn secondary" id="exportCsvBtn" type="button">ส่งออก CSV</button>
+            <button class="btn secondary" id="exportJsonBtn" type="button">ส่งออก JSON</button>
+            <label class="btn ghost" for="importJsonInput" style="cursor:pointer">นำเข้า JSON</label>
+            <input id="importJsonInput" type="file" accept="application/json" style="display:none">
+            <select id="importMode" title="โหมดนำเข้า">
+              <option value="merge">เพิ่มข้อมูล</option>
+              <option value="replace">แทนที่ทั้งหมด</option>
+            </select>
+            <button class="btn warn" id="clearAllBtn" type="button">ลบข้อมูลทั้งหมด</button>
+          </div>
+          <div class="footnote">บันทึกอัตโนมัติในอุปกรณ์นี้ (LocalStorage)</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- Image Preview Modal -->
+<div class="preview-modal" id="previewModal" role="dialog" aria-modal="true" aria-label="ดูรูปภาพ">
+  <button class="close-x" id="closePreview">ปิด</button>
+  <img id="previewImg" alt="ภาพขนาดใหญ่">
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  const $$ = (sel, root=document) => root.querySelector(sel);
+  const $$$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+  const LS_KEY = 'borrowApp:v1:records';
+
+  // Elements
+  const form = $$('#borrowForm');
+  const itemName = $$('#itemName');
+  const quantity = $$('#quantity');
+  const description = $$('#description');
+  const borrowerName = $$('#borrowerName');
+  const contact = $$('#contact');
+  const borrowDate = $$('#borrowDate');
+  const dueDate = $$('#dueDate');
+  const imageInput = $$('#image');
+
+  const listBody = $$('#listBody');
+  const searchInput = $$('#search');
+  const statusFilter = $$('#statusFilter');
+  const printBtn = $$('#printBtn');
+  const exportCsvBtn = $$('#exportCsvBtn');
+  const exportJsonBtn = $$('#exportJsonBtn');
+  const importJsonInput = $$('#importJsonInput');
+  const importMode = $$('#importMode');
+  const clearAllBtn = $$('#clearAllBtn');
+  const kpiBar = $$('#kpiBar');
+
+  const previewModal = $$('#previewModal');
+  const previewImg = $$('#previewImg');
+  const closePreview = $$('#closePreview');
+
+  // Init dates
+  const todayStr = () => new Date().toISOString().slice(0,10);
+  borrowDate.value = todayStr();
+
+  // State
+  let records = loadRecords();
+  let currentImageDataUrl = null;
+
+  // Helpers
+  function loadRecords(){
+    try{
+      const raw = localStorage.getItem(LS_KEY);
+      if(!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+      return [];
+    }catch(e){ return [] }
+  }
+  function saveRecords(){
+    localStorage.setItem(LS_KEY, JSON.stringify(records));
+  }
+  function uuid(){
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = crypto.getRandomValues(new Uint8Array(1))[0] & 15;
+      const v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+  function fmtDate(d){
+    if(!d) return '—';
+    try{
+      const dt = (typeof d === 'string') ? new Date(d) : d;
+      return new Intl.DateTimeFormat('th-TH', { dateStyle:'medium'}).format(dt);
+    }catch(e){ return d }
+  }
+  function isOverdue(rec){
+    if(rec.status === 'returned') return false;
+    if(!rec.dueDate) return false;
+    const today = new Date(); today.setHours(0,0,0,0);
+    const due = new Date(rec.dueDate); due.setHours(0,0,0,0);
+    return today > due;
+  }
+  function compressImage(file, maxSize=800){
+    return new Promise((resolve, reject)=>{
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('อ่านไฟล์รูปไม่สำเร็จ'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let {width, height} = img;
+          if(width > height){
+            if(width > maxSize){
+              height = Math.round(height * (maxSize/width));
+              width = maxSize;
+            }
+          }else{
+            if(height > maxSize){
+              width = Math.round(width * (maxSize/height));
+              height = maxSize;
+            }
+          }
+          canvas.width = width; canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          resolve(dataUrl);
+        };
+        img.onerror = () => reject(new Error('แปลงรูปไม่สำเร็จ'));
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function getImageFromInput(){
+    const f = imageInput.files && imageInput.files[0];
+    if(!f) return currentImageDataUrl; // keep previous if editing and no new image chosen
+    if(!f.type.startsWith('image/')) return null;
+    try{
+      const dataUrl = await compressImage(f);
+      return dataUrl;
+    }catch(e){
+      alert('ไม่สามารถประมวลผลรูปภาพได้');
+      return null;
+    }
+  }
+
+  // Paste & drag-drop image support
+  document.addEventListener('paste', async (e)=>{
+    if(e.clipboardData){
+      const item = Array.from(e.clipboardData.items).find(it=> it.type.startsWith('image/'));
+      if(item){
+        e.preventDefault();
+        const file = item.getAsFile();
+        currentImageDataUrl = await compressImage(file);
+        alert('เพิ่มรูปจากคลิปบอร์ดแล้ว (จะบันทึกเมื่อกด "บันทึกรายการ")');
+      }
+    }
+  });
+  document.addEventListener('dragover', e=>{ e.preventDefault() });
+  document.addEventListener('drop', async e=>{
+    if(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]){
+      const file = e.dataTransfer.files[0];
+      if(file.type.startsWith('image/')){
+        e.preventDefault();
+        currentImageDataUrl = await compressImage(file);
+        alert('เพิ่มรูปจากการลาก-วางแล้ว (จะบันทึกเมื่อกด "บันทึกรายการ")');
+      }
+    }
+  });
+
+  // Render
+  function render(){
+    // Sort: active first, then by borrowDate desc
+    const keyword = searchInput.value.trim().toLowerCase();
+    const status = statusFilter.value;
+
+    const filtered = records
+      .filter(r => {
+        const matchesStatus = (status === 'all') ? true : r.status === status;
+        if(!matchesStatus) return false;
+        if(!keyword) return true;
+        const blob = [r.itemName, r.description, r.borrowerName, r.contact].join(' ').toLowerCase();
+        return blob.includes(keyword);
+      })
+      .sort((a,b)=>{
+        if(a.status !== b.status){
+          return a.status === 'active' ? -1 : 1;
+        }
+        return (b.borrowDate || '').localeCompare(a.borrowDate || '');
+      });
+
+    listBody.innerHTML = '';
+    if(filtered.length === 0){
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 8;
+      td.className = 'empty';
+      td.textContent = 'ไม่พบรายการ';
+      tr.appendChild(td);
+      listBody.appendChild(tr);
+    }else{
+      for(const r of filtered){
+        const tr = document.createElement('tr');
+        if(isOverdue(r)) tr.classList.add('overdue');
+
+        // image
+        const tdImg = document.createElement('td');
+        if(r.imageDataUrl){
+          const img = document.createElement('img');
+          img.className = 'thumb';
+          img.src = r.imageDataUrl;
+          img.alt = r.itemName || 'รูป';
+          img.addEventListener('click', ()=>{
+            previewImg.src = r.imageDataUrl;
+            previewModal.style.display = 'flex';
+          });
+          tdImg.appendChild(img);
+        }else{
+          tdImg.innerHTML = '<span class="soft">—</span>';
+        }
+
+        // item + desc
+        const tdItem = document.createElement('td');
+        const nameEl = document.createElement('div');
+        nameEl.style.fontWeight = '600';
+        nameEl.textContent = r.itemName || '(ไม่มีชื่อรายการ)';
+        const descEl = document.createElement('div');
+        descEl.className = 'soft';
+        descEl.textContent = r.description || '';
+        tdItem.appendChild(nameEl);
+        tdItem.appendChild(descEl);
+
+        // borrower + contact
+        const tdBorrower = document.createElement('td');
+        tdBorrower.innerHTML = `<div>${escapeHtml(r.borrowerName || '')}</div><div class="soft">${escapeHtml(r.contact || '')}</div>`;
+
+        // qty
+        const tdQty = document.createElement('td');
+        tdQty.textContent = r.quantity ?? '';
+
+        // dates
+        const tdBorrowDate = document.createElement('td');
+        tdBorrowDate.textContent = fmtDate(r.borrowDate);
+
+        const tdDueDate = document.createElement('td');
+        tdDueDate.innerHTML = r.dueDate ? (isOverdue(r) ? `<span class="danger">${fmtDate(r.dueDate)}</span>` : fmtDate(r.dueDate)) : '—';
+
+        // status
+        const tdStatus = document.createElement('td');
+        const st = document.createElement('span');
+        st.className = 'status ' + (r.status === 'active' ? 'active' : 'returned');
+        st.textContent = r.status === 'active' ? 'กำลังยืม' : `คืนแล้ว${r.returnDate ? ' • ' + fmtDate(r.returnDate) : ''}`;
+        tdStatus.appendChild(st);
+
+        // actions
+        const tdAct = document.createElement('td');
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+
+        const btnToggle = document.createElement('button');
+        btnToggle.className = 'btn ' + (r.status === 'active' ? 'ok' : 'ghost');
+        btnToggle.textContent = r.status === 'active' ? 'ทำเครื่องหมายคืน' : 'ยกเลิกการคืน';
+        btnToggle.addEventListener('click', ()=> toggleReturn(r.id));
+
+        const btnEdit = document.createElement('button');
+        btnEdit.className = 'btn ghost';
+        btnEdit.textContent = 'แก้ไข';
+        btnEdit.addEventListener('click', ()=> editRecord(r.id));
+
+        const btnDel = document.createElement('button');
+        btnDel.className = 'btn warn';
+        btnDel.textContent = 'ลบ';
+        btnDel.addEventListener('click', ()=> deleteRecord(r.id));
+
+        actions.appendChild(btnToggle);
+        actions.appendChild(btnEdit);
+        actions.appendChild(btnDel);
+        tdAct.appendChild(actions);
+
+        tr.appendChild(tdImg);
+        tr.appendChild(tdItem);
+        tr.appendChild(tdBorrower);
+        tr.appendChild(tdQty);
+        tr.appendChild(tdBorrowDate);
+        tr.appendChild(tdDueDate);
+        tr.appendChild(tdStatus);
+        tr.appendChild(tdAct);
+
+        listBody.appendChild(tr);
+      }
+    }
+
+    renderKPI();
+  }
+
+  function escapeHtml(s){
+    return (s||'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;' }[m]));
+  }
+
+  function renderKPI(){
+    const active = records.filter(r=> r.status === 'active').length;
+    const returned = records.filter(r=> r.status === 'returned').length;
+    const overdue = records.filter(r=> isOverdue(r)).length;
+    kpiBar.innerHTML = '';
+    const el1 = document.createElement('div'); el1.className='pill'; el1.textContent = `กำลังยืม: ${active}`;
+    const el2 = document.createElement('div'); el2.className='pill'; el2.textContent = `คืนแล้ว: ${returned}`;
+    const el3 = document.createElement('div'); el3.className='pill'; el3.textContent = `เกินกำหนด: ${overdue}`;
+    kpiBar.appendChild(el1); kpiBar.appendChild(el2); kpiBar.appendChild(el3);
+  }
+
+  // CRUD
+  async function addRecord(evt){
+    evt.preventDefault();
+    const imgData = await getImageFromInput();
+    const rec = {
+      id: uuid(),
+      itemName: itemName.value.trim(),
+      description: description.value.trim(),
+      quantity: Number(quantity.value) || 1,
+      borrowerName: borrowerName.value.trim(),
+      contact: contact.value.trim(),
+      borrowDate: borrowDate.value || todayStr(),
+      dueDate: dueDate.value || '',
+      returnDate: '',
+      status: 'active',
+      imageDataUrl: imgData || null,
+      createdAt: new Date().toISOString()
+    };
+    if(!rec.itemName || !rec.borrowerName || !rec.borrowDate){
+      alert('กรุณากรอกข้อมูลที่จำเป็นให้ครบ');
+      return;
+    }
+    records.push(rec);
+    saveRecords();
+    form.reset();
+    borrowDate.value = todayStr();
+    currentImageDataUrl = null;
+    render();
+  }
+
+  function editRecord(id){
+    const rec = records.find(r => r.id === id);
+    if(!rec) return;
+    // Load to form for inline edit
+    itemName.value = rec.itemName || '';
+    description.value = rec.description || '';
+    quantity.value = rec.quantity ?? 1;
+    borrowerName.value = rec.borrowerName || '';
+    contact.value = rec.contact || '';
+    borrowDate.value = rec.borrowDate || todayStr();
+    dueDate.value = rec.dueDate || '';
+    currentImageDataUrl = rec.imageDataUrl || null;
+
+    // Convert submit into "update"
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const originalText = submitBtn.textContent;
+    submitBtn.textContent = 'อัปเดตรายการ';
+    form.onsubmit = async (e)=>{
+      e.preventDefault();
+      const imgData = await getImageFromInput();
+      rec.itemName = itemName.value.trim();
+      rec.description = description.value.trim();
+      rec.quantity = Number(quantity.value) || 1;
+      rec.borrowerName = borrowerName.value.trim();
+      rec.contact = contact.value.trim();
+      rec.borrowDate = borrowDate.value || todayStr();
+      rec.dueDate = dueDate.value || '';
+      rec.imageDataUrl = imgData || null;
+      saveRecords();
+      form.reset();
+      borrowDate.value = todayStr();
+      currentImageDataUrl = null;
+      submitBtn.textContent = originalText;
+      form.onsubmit = addRecord;
+      render();
+    };
+  }
+
+  function deleteRecord(id){
+    if(!confirm('ลบรายการนี้หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้')) return;
+    records = records.filter(r => r.id !== id);
+    saveRecords();
+    render();
+  }
+
+  function toggleReturn(id){
+    const rec = records.find(r => r.id === id);
+    if(!rec) return;
+    if(rec.status === 'active'){
+      rec.status = 'returned';
+      rec.returnDate = new Date().toISOString();
+    }else{
+      rec.status = 'active';
+      rec.returnDate = '';
+    }
+    saveRecords();
+    render();
+  }
+
+  // Export / Import
+  function download(filename, text){
+    const a = document.createElement('a');
+    a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(text);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function exportCSV(){
+    const cols = ['id','ชื่อรายการ','รายละเอียด','จำนวน','ชื่อผู้ยืม','ติดต่อ','วันที่ยืม','กำหนดคืน','สถานะ','วันที่คืน','สร้างเมื่อ'];
+    const lines = [cols.join(',')];
+    for(const r of records){
+      const row = [
+        r.id,
+        csvSafe(r.itemName),
+        csvSafe(r.description),
+        r.quantity,
+        csvSafe(r.borrowerName),
+        csvSafe(r.contact),
+        r.borrowDate || '',
+        r.dueDate || '',
+        r.status,
+        r.returnDate || '',
+        r.createdAt || ''
+      ];
+      lines.push(row.join(','));
+    }
+    download('borrow-records-th.csv', lines.join('\n'));
+  }
+  function csvSafe(s){
+    const v = (s ?? '').toString();
+    if(/[",\n]/.test(v)){
+      return '"' + v.replace(/"/g,'""') + '"';
+    }
+    return v;
+  }
+
+  function exportJSON(){
+    download('borrow-records-th.json', JSON.stringify(records, null, 2));
+  }
+
+  importJsonInput.addEventListener('change', async (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    try{
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if(!Array.isArray(data)) throw new Error('รูปแบบไม่ถูกต้อง');
+      if(importMode.value === 'replace'){
+        if(!confirm('แทนที่ข้อมูลทั้งหมดด้วยไฟล์นี้หรือไม่?')) return;
+        records = data;
+      }else{
+        // merge (append by id uniqueness)
+        const map = new Map(records.map(r=>[r.id, r]));
+        for(const r of data){
+          if(!map.has(r.id)){
+            map.set(r.id, r);
+          }else{
+            // skip duplicates; or update—here we skip to be safe
+          }
+        }
+        records = Array.from(map.values());
+      }
+      saveRecords();
+      render();
+      alert('นำเข้าเสร็จสิ้น');
+    }catch(err){
+      alert('นำเข้าไม่สำเร็จ: ' + err.message);
+    }finally{
+      importJsonInput.value = '';
+    }
+  });
+
+  // Printing
+  printBtn.addEventListener('click', ()=> window.print());
+
+  // Search / Filter
+  searchInput.addEventListener('input', render);
+  statusFilter.addEventListener('change', render);
+
+  // Form submit
+  form.addEventListener('submit', addRecord);
+
+  // Export buttons
+  exportCsvBtn.addEventListener('click', exportCSV);
+  exportJsonBtn.addEventListener('click', exportJSON);
+  clearAllBtn.addEventListener('click', ()=>{
+    if(confirm('ลบข้อมูลทั้งหมดในอุปกรณ์นี้หรือไม่?')){
+      records = [];
+      saveRecords();
+      render();
+    }
+  });
+
+  // Image preview modal
+  closePreview.addEventListener('click', ()=> previewModal.style.display='none');
+  previewModal.addEventListener('click', (e)=>{
+    if(e.target === previewModal) previewModal.style.display='none';
+  });
+
+  // Initial render
+  render();
+
+})();</script>
+</body>
+</html>
